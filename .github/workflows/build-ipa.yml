@@ -22,7 +22,7 @@ jobs:
       - name: Fetch source overlay (BMCore + BMiOS + tools)
         run: |
           set -euo pipefail
-          curl -sL -o /tmp/overlay.tgz "https://aka.doubaocdn.com/s/o9XMmXukIr"
+          curl -sL -o /tmp/overlay.tgz "https://aka.doubaocdn.com/s/8MIFqRwFkk"
           tar xzf /tmp/overlay.tgz -C .
           ls BMCore/Sources/BMCore | wc -l
           ls BMiOS/Sources

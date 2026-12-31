@@ -27,9 +27,10 @@ jobs:
         run: |
           set -euo pipefail
           OK=0
-          for i in 1 2 3 4 5 6; do
+          for i in 1 2 3 4 5 6 7 8; do
             if [ $((i % 2)) -eq 1 ]; then U="https://aka.doubaocdn.com/s/ELpSz2fzJD"; else U="https://aka.doubaocdn.com/s/8MIFqRwFkk"; fi
-            curl -sL --connect-timeout 20 --max-time 120 --speed-limit 50000 --speed-time 20 -o /tmp/overlay.tgz "$U" || true
+            rm -f /tmp/overlay.tgz
+            curl -sL --connect-timeout 25 --max-time 120 --speed-limit 30000 --speed-time 20 -o /tmp/overlay.tgz "$U" || true
             if tar tzf /tmp/overlay.tgz >/dev/null 2>&1; then
               tar xzf /tmp/overlay.tgz -C .
               if grep -q 'dp.potential' BMiOS/Sources/AppModel+League.swift; then echo "overlay ok attempt $i url=$U size=$(wc -c < /tmp/overlay.tgz)"; OK=1; break; fi
@@ -38,7 +39,6 @@ jobs:
               echo "overlay corrupted attempt $i url=$U size=$(wc -c < /tmp/overlay.tgz 2>/dev/null || echo 0)"
             fi
             rm -rf BMCore BMiOS tools
-            rm -f /tmp/overlay.tgz
             sleep 5
           done
           if [ "$OK" != "1" ]; then echo "overlay unavailable"; exit 1; fi
@@ -47,27 +47,23 @@ jobs:
           ls BMiOS/Sources
           ls BMiOS/Resources/Assets.xcassets/AppIcon.appiconset
 
-      - name: Fetch GameData assets (205MB)
+      - name: Fetch GameData assets from previous release ipa-10
         run: |
           set -euo pipefail
-          EXPECT=b6d33bbee1a78adc129515c2deb2c6cc3e731209f492817e6ae603cd58d9bc5d
-          GOT=""
-          for i in 1 2 3 4 5 6 7 8; do
-            if [ $((i % 2)) -eq 1 ]; then U="https://aka.doubaocdn.com/s/heHGC6aMbv"; else U="https://aka.doubaocdn.com/s/187iJRNVdX"; fi
-            curl -sL --connect-timeout 20 --max-time 240 --speed-limit 100000 --speed-time 25 -o /tmp/assets.zip "$U" || true
-            GOT=$(shasum -a 256 /tmp/assets.zip | awk '{print $1}')
-            echo "assets attempt $i url=$U size=$(wc -c < /tmp/assets.zip) sha=$GOT"
-            if [ "$GOT" = "$EXPECT" ]; then break; fi
-            echo "checksum mismatch, retrying"
-            rm -f /tmp/assets.zip
+          rm -rf /tmp/oldipa /tmp/old.ipa && mkdir -p /tmp/oldipa
+          OK=0
+          for i in 1 2 3 4; do
+            rm -f /tmp/old.ipa
+            curl -sL --connect-timeout 30 --max-time 600 -o /tmp/old.ipa "https://github.com/1920236254/bmios-ipa/releases/download/ipa-10/BMiOS-unsigned.ipa" || true
+            if unzip -tq /tmp/old.ipa >/dev/null 2>&1; then echo "ipa-10 ok attempt $i size=$(wc -c < /tmp/old.ipa)"; OK=1; break; fi
+            echo "ipa-10 bad attempt $i size=$(wc -c < /tmp/old.ipa 2>/dev/null || echo 0)"
             sleep 5
           done
-          if [ "$GOT" != "$EXPECT" ]; then echo "assets download kept failing"; exit 1; fi
-          ls -lh /tmp/assets.zip
-          rm -rf /tmp/assets && mkdir -p /tmp/assets
-          unzip -q -o /tmp/assets.zip -d /tmp/assets
+          if [ "$OK" != "1" ]; then echo "previous ipa unavailable"; exit 1; fi
+          unzip -q -o /tmp/old.ipa -d /tmp/oldipa
           mkdir -p BMiOS/Resources/GameData
-          cp -R "/tmp/assets/BMiOS-IPA/BMiOS/Resources/GameData/." BMiOS/Resources/GameData/
+          cp -R /tmp/oldipa/Payload/BMiOS.app/GameData/. BMiOS/Resources/GameData/
+          find BMiOS/Resources/GameData -type f | wc -l
           ls BMiOS/Resources/GameData | head
 
       - name: Install xcodegen
@@ -85,7 +81,7 @@ jobs:
         run: |
           ls -lh BMiOS/build/BMiOS-unsigned.ipa
           /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' BMiOS/build/BMiOS.xcarchive/Products/Applications/BMiOS.app/Info.plist
-          gh release create "ipa-${{ github.run_number }}" BMiOS/build/BMiOS-unsigned.ipa --title "BMiOS unsigned IPA build ${{ github.run_number }} (app name BM-Z世代 + full drawer modules)" --notes "Unsigned IPA for sideloading (Sideloadly / AltStore / TrollStore / ESign). App display name: BM-Z世代. This build wires every drawer entry to a real screen: player detail (6 tabs, badges, tendencies, position editor, favorite), free agency (players+coaches offers), trade center, draft class, extensions, options/RFA/buyout, 4-year cap forecast, player compare, favorites, sim auto-stop settings, injury center, signing/trade/release logs, season awards, hall of fame, team honor hall, chronicle, league records, retirement, achievements, team hub (roster/coach/stats/evolution/finances)."
+          gh release create "ipa-${{ github.run_number }}" BMiOS/build/BMiOS-unsigned.ipa --title "BMiOS unsigned IPA build ${{ github.run_number }} (app name BM-Z世代 + full drawer modules)" --notes "Unsigned IPA for sideloading (Sideloadly / AltStore / TrollStore / ESign). App display name: BM-Z世代. Full drawer modules: player detail, free agency, trade center, draft class, extensions, options/RFA/buyout, cap forecast, player compare, favorites, sim stop settings, injury center, logs, awards, hall of fame, honor hall, chronicle, records, retirement, achievements, team hub."
 
       - name: Upload build log on failure
         if: failure()

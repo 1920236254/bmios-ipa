@@ -1,0 +1,57 @@
+name: build-ipa
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch source overlay (BMCore + BMiOS + tools)
+        run: |
+          set -euo pipefail
+          curl -sL -o /tmp/overlay.tgz "https://aka.doubaocdn.com/s/ab6HNrMUeY"
+          tar xzf /tmp/overlay.tgz -C .
+          ls BMCore/Sources/BMCore | wc -l
+          ls BMiOS/Sources
+
+      - name: Fetch GameData assets (205MB)
+        run: |
+          set -euo pipefail
+          curl -sL -o /tmp/assets.zip "https://aka.doubaocdn.com/s/heHGC6aMbv"
+          ls -lh /tmp/assets.zip
+          rm -rf /tmp/assets && mkdir -p /tmp/assets
+          unzip -q -o /tmp/assets.zip -d /tmp/assets
+          mkdir -p BMiOS/Resources/GameData
+          cp -R "/tmp/assets/BMiOS-IPA/BMiOS/Resources/GameData/." BMiOS/Resources/GameData/
+          ls BMiOS/Resources/GameData | head
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Build unsigned IPA
+        run: |
+          set -o pipefail
+          bash tools/build_ipa.sh unsigned 2>&1 | tee /tmp/build.log
+
+      - name: Publish release
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -lh BMiOS/build/BMiOS-unsigned.ipa
+          gh release create "ipa-${{ github.run_number }}" BMiOS/build/BMiOS-unsigned.ipa --title "BMiOS unsigned IPA build ${{ github.run_number }}" --notes "Unsigned IPA for sideloading (Sideloadly / AltStore / TrollStore / ESign). Built on macos-14."
+
+      - name: Upload build log on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f /tmp/build.log ]; then tail -c 55000 /tmp/build.log > /tmp/build_tail.log; else echo "no /tmp/build.log" > /tmp/build_tail.log; fi
+          gh issue create --title "build-fail-${{ github.run_number }}" --body-file /tmp/build_tail.log || true

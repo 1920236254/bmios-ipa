@@ -8,6 +8,10 @@ permissions:
   contents: write
   issues: write
 
+concurrency:
+  group: bmios-ipa-build
+  cancel-in-progress: true
+
 jobs:
   ipa:
     runs-on: macos-15-intel
@@ -22,14 +26,14 @@ jobs:
       - name: Fetch source overlay (BMCore + BMiOS + tools)
         run: |
           set -euo pipefail
+          OK=0
           for i in 1 2 3 4 5 6; do
             if [ $((i % 2)) -eq 1 ]; then U="https://aka.doubaocdn.com/s/8MIFqRwFkk"; else U="https://aka.doubaocdn.com/s/o9XMmXukIr"; fi
             curl -sL --connect-timeout 20 --max-time 120 --speed-limit 50000 --speed-time 20 -o /tmp/overlay.tgz "$U" || true
-            if tar tzf /tmp/overlay.tgz >/dev/null 2>&1 && grep -q potential /tmp/ov_marker 2>/dev/null; then :; fi
             if tar tzf /tmp/overlay.tgz >/dev/null 2>&1; then
               tar xzf /tmp/overlay.tgz -C .
-              if grep -q 'dp.potential' BMiOS/Sources/AppModel+League.swift; then echo "overlay ok attempt $i url=$U size=$(wc -c < /tmp/overlay.tgz)"; break; fi
-              echo "old overlay without fixes on attempt $i, retrying"
+              if grep -q 'dp.potential' BMiOS/Sources/AppModel+League.swift; then echo "overlay ok attempt $i url=$U size=$(wc -c < /tmp/overlay.tgz)"; OK=1; break; fi
+              echo "old overlay without fixes attempt $i, retrying"
             else
               echo "overlay corrupted attempt $i url=$U size=$(wc -c < /tmp/overlay.tgz 2>/dev/null || echo 0)"
             fi
@@ -37,7 +41,7 @@ jobs:
             rm -f /tmp/overlay.tgz
             sleep 5
           done
-          grep -q 'dp.potential' BMiOS/Sources/AppModel+League.swift
+          if [ "$OK" != "1" ]; then echo "overlay unavailable"; exit 1; fi
           ls BMCore/Sources/BMCore | wc -l
           ls BMiOS/Sources
           ls BMiOS/Resources/Assets.xcassets/AppIcon.appiconset
@@ -49,7 +53,7 @@ jobs:
           GOT=""
           for i in 1 2 3 4 5 6 7 8; do
             if [ $((i % 2)) -eq 1 ]; then U="https://aka.doubaocdn.com/s/heHGC6aMbv"; else U="https://aka.doubaocdn.com/s/187iJRNVdX"; fi
-            curl -sL --connect-timeout 20 --max-time 300 --speed-limit 100000 --speed-time 25 -o /tmp/assets.zip "$U" || true
+            curl -sL --connect-timeout 20 --max-time 240 --speed-limit 100000 --speed-time 25 -o /tmp/assets.zip "$U" || true
             GOT=$(shasum -a 256 /tmp/assets.zip | awk '{print $1}')
             echo "assets attempt $i url=$U size=$(wc -c < /tmp/assets.zip) sha=$GOT"
             if [ "$GOT" = "$EXPECT" ]; then break; fi

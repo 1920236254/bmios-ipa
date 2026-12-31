@@ -28,12 +28,12 @@ jobs:
           set -euo pipefail
           OK=0
           for i in 1 2 3 4 5 6; do
-            if [ $((i % 2)) -eq 1 ]; then U="https://aka.doubaocdn.com/s/8MIFqRwFkk"; else U="https://aka.doubaocdn.com/s/o9XMmXukIr"; fi
+            if [ $((i % 2)) -eq 1 ]; then U="https://aka.doubaocdn.com/s/ELpSz2fzJD"; else U="https://aka.doubaocdn.com/s/8MIFqRwFkk"; fi
             curl -sL --connect-timeout 20 --max-time 120 --speed-limit 50000 --speed-time 20 -o /tmp/overlay.tgz "$U" || true
             if tar tzf /tmp/overlay.tgz >/dev/null 2>&1; then
               tar xzf /tmp/overlay.tgz -C .
               if grep -q 'dp.potential' BMiOS/Sources/AppModel+League.swift; then echo "overlay ok attempt $i url=$U size=$(wc -c < /tmp/overlay.tgz)"; OK=1; break; fi
-              echo "old overlay without fixes attempt $i, retrying"
+              echo "old overlay on attempt $i, retrying"
             else
               echo "overlay corrupted attempt $i url=$U size=$(wc -c < /tmp/overlay.tgz 2>/dev/null || echo 0)"
             fi
@@ -42,6 +42,7 @@ jobs:
             sleep 5
           done
           if [ "$OK" != "1" ]; then echo "overlay unavailable"; exit 1; fi
+          grep -n 'CFBundleDisplayName' BMiOS/project.yml
           ls BMCore/Sources/BMCore | wc -l
           ls BMiOS/Sources
           ls BMiOS/Resources/Assets.xcassets/AppIcon.appiconset
@@ -83,7 +84,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -lh BMiOS/build/BMiOS-unsigned.ipa
-          gh release create "ipa-${{ github.run_number }}" BMiOS/build/BMiOS-unsigned.ipa --title "BMiOS unsigned IPA build ${{ github.run_number }} (full drawer modules + player detail + trade/FA/draft/extensions/cap/awards)" --notes "Unsigned IPA for sideloading (Sideloadly / AltStore / TrollStore / ESign). This build wires every drawer entry to a real screen: player detail (6 tabs, badges, tendencies, position editor, favorite), free agency (players+coaches offers), trade center, draft class, extensions, options/RFA/buyout, 4-year cap forecast, player compare, favorites, sim auto-stop settings, injury center, signing/trade/release logs, season awards, hall of fame, team honor hall, chronicle, league records, retirement, achievements, team hub (roster/coach/stats/evolution/finances)."
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' BMiOS/build/BMiOS.xcarchive/Products/Applications/BMiOS.app/Info.plist
+          gh release create "ipa-${{ github.run_number }}" BMiOS/build/BMiOS-unsigned.ipa --title "BMiOS unsigned IPA build ${{ github.run_number }} (app name BM-Z世代 + full drawer modules)" --notes "Unsigned IPA for sideloading (Sideloadly / AltStore / TrollStore / ESign). App display name: BM-Z世代. This build wires every drawer entry to a real screen: player detail (6 tabs, badges, tendencies, position editor, favorite), free agency (players+coaches offers), trade center, draft class, extensions, options/RFA/buyout, 4-year cap forecast, player compare, favorites, sim auto-stop settings, injury center, signing/trade/release logs, season awards, hall of fame, team honor hall, chronicle, league records, retirement, achievements, team hub (roster/coach/stats/evolution/finances)."
 
       - name: Upload build log on failure
         if: failure()

@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   ipa:
-    runs-on: macos-14
+    runs-on: macos-13
     steps:
       - uses: actions/checkout@v4
 
@@ -46,7 +46,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -lh BMiOS/build/BMiOS-unsigned.ipa
-          gh release create "ipa-${{ github.run_number }}" BMiOS/build/BMiOS-unsigned.ipa --title "BMiOS unsigned IPA build ${{ github.run_number }}" --notes "Unsigned IPA for sideloading (Sideloadly / AltStore / TrollStore / ESign). Built on macos-14."
+          gh release create "ipa-${{ github.run_number }}" BMiOS/build/BMiOS-unsigned.ipa --title "BMiOS unsigned IPA build ${{ github.run_number }}" --notes "Unsigned IPA for sideloading (Sideloadly / AltStore / TrollStore / ESign). Built on macos-13."
 
       - name: Upload build log on failure
         if: failure()

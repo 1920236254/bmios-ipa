@@ -6,20 +6,27 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   ipa:
     runs-on: macos-15-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+
+      - name: Clean old sources
+        run: |
+          rm -rf BMCore BMiOS tools
 
       - name: Fetch source overlay (BMCore + BMiOS + tools)
         run: |
           set -euo pipefail
-          curl -sL -o /tmp/overlay.tgz "https://aka.doubaocdn.com/s/ab6HNrMUeY"
+          curl -sL -o /tmp/overlay.tgz "https://aka.doubaocdn.com/s/9jvtGmNeul"
           tar xzf /tmp/overlay.tgz -C .
           ls BMCore/Sources/BMCore | wc -l
           ls BMiOS/Sources
+          ls BMiOS/Resources/Assets.xcassets/AppIcon.appiconset
 
       - name: Fetch GameData assets (205MB)
         run: |
@@ -46,7 +53,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -lh BMiOS/build/BMiOS-unsigned.ipa
-          gh release create "ipa-${{ github.run_number }}" BMiOS/build/BMiOS-unsigned.ipa --title "BMiOS unsigned IPA build ${{ github.run_number }}" --notes "Unsigned IPA for sideloading (Sideloadly / AltStore / TrollStore / ESign)."
+          gh release create "ipa-${{ github.run_number }}" BMiOS/build/BMiOS-unsigned.ipa --title "BMiOS unsigned IPA build ${{ github.run_number }} (UI rewritten to match Android)" --notes "Unsigned IPA for sideloading (Sideloadly / AltStore / TrollStore / ESign). UI rewritten after Android BM-Z V1.2: home menu, new-game dialog, team select, save editor, app icon."
 
       - name: Upload build log on failure
         if: failure()
